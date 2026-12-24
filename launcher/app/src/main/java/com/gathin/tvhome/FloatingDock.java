@@ -63,7 +63,7 @@ final class FloatingDock {
         tooltip.setVisibility(View.INVISIBLE);
         FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(
                 Math.round(screenWidth * .60f), dp(44), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        titleLp.bottomMargin = dp(165);
+        titleLp.bottomMargin = dp(112);
         root.addView(tooltip, titleLp);
 
         bar = new LinearLayout(activity);
