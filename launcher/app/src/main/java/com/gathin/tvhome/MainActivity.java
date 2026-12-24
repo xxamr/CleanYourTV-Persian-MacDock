@@ -172,6 +172,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean pillsShown;
     private TextView shamsiDate;
     private CurrencyDisplay currencyDisplay;
+    private WeatherDisplay weatherDisplay;
     private TextView stats;
     private List<RaceWeekend.Race> raceCalendar;
     private View racePanel;
@@ -345,6 +346,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
         currencyDisplay = new CurrencyDisplay(this, findViewById(R.id.currencyRate));
+        weatherDisplay = new WeatherDisplay(this, findViewById(R.id.weatherCard));
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
@@ -595,7 +597,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         launcherSettingsButton = cfg.launcherSettingsButton;
         if (launcherSettingsButton) {
-            ((TextView) btnSettings).setText(R.string.launcher_settings);
+            ((TextView) btnSettings).setText("تنظیمات");
             ((TextView) btnSettings).setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_home_settings_pill, 0, 0, 0);
         }
         btnSettings.setOnClickListener(v -> {
@@ -809,6 +811,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onResume() {
         super.onResume();
         currencyDisplay.resume();
+        weatherDisplay.resume();
         if (customDock != null) customDock.reloadFromPreferences();
         if (newsTicker != null) newsTicker.onResume();
         // A festival that started or ended while Home was in the background: rebuild with or without it.
@@ -1008,6 +1011,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onPause() {
         currencyDisplay.pause();
+        weatherDisplay.pause();
         if (newsTicker != null) newsTicker.onPause();
         super.onPause();
         root.removeCallbacks(showIdleClock);
@@ -1073,6 +1077,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onDestroy() {
         currencyDisplay.close();
+        weatherDisplay.close();
         if (newsTicker != null) newsTicker.destroy();
         super.onDestroy();
         unregisterReceiver(packageReceiver);

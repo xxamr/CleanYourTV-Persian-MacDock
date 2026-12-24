@@ -12,11 +12,8 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.text.NumberFormat;
-import java.text.SimpleDateFormat;
 import java.time.Instant;
-import java.util.Date;
 import java.util.Locale;
-import java.util.TimeZone;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -28,13 +25,13 @@ final class CurrencyDisplay {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private boolean active;
+    private boolean fetchFailed;
     private final Runnable refresh = new Runnable() {
         @Override public void run() {
             if (!active) return;
             worker.execute(() -> {
-                fetch("usd");
-                fetch("eur");
-                main.post(() -> { if (active) render(); });
+                boolean ok = fetch("usd");
+                main.post(() -> { fetchFailed = !ok; if (active) render(); });
             });
             main.postDelayed(this, INTERVAL);
         }
@@ -49,20 +46,20 @@ final class CurrencyDisplay {
     void pause() { active = false; main.removeCallbacks(refresh); }
     void close() { pause(); worker.shutdownNow(); }
 
-    private void fetch(String symbol) {
+    private boolean fetch(String symbol) {
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL("https://api.priceto.day/v1/latest/irr/" + symbol).openConnection();
             conn.setConnectTimeout(8000);
             conn.setReadTimeout(8000);
             conn.setInstanceFollowRedirects(false);
-            if (conn.getResponseCode() != 200) return;
+            if (conn.getResponseCode() != 200) return false;
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (InputStream input = conn.getInputStream()) {
                 byte[] buffer = new byte[1024];
                 int n;
                 while ((n = input.read(buffer)) != -1) {
-                    if (bytes.size() + n > 8192) return;
+                    if (bytes.size() + n > 8192) return false;
                     bytes.write(buffer, 0, n);
                 }
             }
@@ -70,26 +67,29 @@ final class CurrencyDisplay {
             long rials = data.getLong("price");
             String sourceTime = data.getString("time");
             long timestamp = Instant.parse(sourceTime).toEpochMilli();
-            if (!data.optBoolean("success") || rials <= 0 || timestamp <= 0) return;
+            if (!data.optBoolean("success") || rials <= 0 || timestamp <= 0) return false;
             cache.edit().putLong(symbol + "_rials", rials).putLong(symbol + "_time", timestamp).apply();
+            return true;
         } catch (Exception ignored) {
             // Preserve the timestamped cached value on network or parse failure.
+            return false;
         } finally { if (conn != null) conn.disconnect(); }
     }
 
     private void render() {
-        view.setText(row("usd", "دلار") + "\n" + row("eur", "یورو") + "\nمنبع: TGJU از طریق PriceDB");
-    }
-
-    private String row(String key, String label) {
-        long rials = cache.getLong(key + "_rials", 0);
-        long time = cache.getLong(key + "_time", 0);
-        if (rials <= 0 || time <= 0) return label + ": ناموجود";
-        NumberFormat number = NumberFormat.getIntegerInstance(new Locale("fa", "IR"));
-        SimpleDateFormat date = new SimpleDateFormat("MM/dd HH:mm", Locale.US);
-        date.setTimeZone(TimeZone.getTimeZone("Asia/Tehran"));
+        long rials = cache.getLong("usd_rials", 0);
+        long time = cache.getLong("usd_time", 0);
+        if (rials <= 0 || time <= 0) {
+            view.setText(fetchFailed ? "دلار\nاطلاعات در دسترس نیست" : "دلار\nدر حال دریافت");
+            return;
+        }
         long age = System.currentTimeMillis() - time;
-        String old = age > 2 * 60 * 60 * 1000L || age < -5 * 60 * 1000L ? "، قدیمی" : "";
-        return label + ": " + number.format(rials / 10) + " تومان · " + date.format(new Date(time)) + old;
+        boolean stale = age > 2 * 60 * 60 * 1000L || age < -5 * 60 * 1000L;
+        String price = NumberFormat.getIntegerInstance(new Locale("fa", "IR")).format(rials / 10);
+        String status = stale ? "\nاطلاعات قدیمی" : fetchFailed ? "\nخطا در دریافت" : "";
+        android.text.SpannableString text = new android.text.SpannableString("دلار\n" + price + "\nتومان" + status);
+        text.setSpan(new android.text.style.RelativeSizeSpan(1.7f), 5, 5 + price.length(),
+                android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        view.setText(text);
     }
 }

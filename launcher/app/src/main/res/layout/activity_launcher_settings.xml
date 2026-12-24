@@ -125,6 +125,13 @@
             android:textColor="#FFACB8C1"
             android:textSize="14sp" />
 
+        <TextView android:id="@+id/weatherEnabledChoice" style="@style/SettingsRow" android:layout_marginTop="18dp" />
+        <TextView android:id="@+id/weatherCityChoice" style="@style/SettingsRow" android:layout_marginTop="10dp" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:text="داده‌های هوا: Open-Meteo (open-meteo.com) · CC BY 4.0"
+            android:textColor="#FFACB8C1" android:textSize="12sp" />
+        <TextView android:id="@+id/checkUpdateChoice" style="@style/SettingsRow" android:layout_marginTop="10dp" android:text="بررسی به‌روزرسانی" />
+
         <TextView
             android:id="@+id/defaultHomeChoice"
             style="@style/SettingsRow"

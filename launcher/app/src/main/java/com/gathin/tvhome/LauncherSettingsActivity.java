@@ -21,6 +21,7 @@ import java.util.List;
 public final class LauncherSettingsActivity extends Activity {
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
     private SharedPreferences choices;
+    private LauncherUpdater updater;
     private final TextView[] columnChoices = new TextView[4];
     private final TextView[] rowChoices = new TextView[4];
     private static final int[] DOCK_OPACITIES = {100, 70, 50, 30};
@@ -40,6 +41,8 @@ public final class LauncherSettingsActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.activity_launcher_settings);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        updater = new LauncherUpdater(this);
+        findViewById(R.id.checkUpdateChoice).setOnClickListener(v -> updater.check());
         Config config = Config.load(this);
         View reorderChoice = findViewById(R.id.reorderChoice);
         reorderChoice.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
@@ -135,6 +138,17 @@ public final class LauncherSettingsActivity extends Activity {
             setResult(RESULT_OK);
             refresh();
         });
+        SharedPreferences weather = getSharedPreferences(WeatherDisplay.PREF, MODE_PRIVATE);
+        findViewById(R.id.weatherEnabledChoice).setOnClickListener(v -> {
+            weather.edit().putBoolean("enabled", !weather.getBoolean("enabled", true)).apply();
+            setResult(RESULT_OK); refresh();
+        });
+        findViewById(R.id.weatherCityChoice).setOnClickListener(v ->
+                new AlertDialog.Builder(this).setTitle("انتخاب شهر")
+                        .setSingleChoiceItems(WeatherDisplay.NAMES, WeatherDisplay.selectedCity(weather), (dialog, which) -> {
+                            weather.edit().putInt("city", which).apply();
+                            setResult(RESULT_OK); dialog.dismiss(); refresh();
+                        }).setNegativeButton(android.R.string.cancel, null).show());
         findViewById(R.id.defaultHomeChoice).setOnClickListener(v -> {
             Toast.makeText(this, R.string.home_settings_help, Toast.LENGTH_LONG).show();
             open(new Intent(Settings.ACTION_HOME_SETTINGS));
@@ -146,6 +160,8 @@ public final class LauncherSettingsActivity extends Activity {
         if (config.launcherSettingsButton) reorderChoice.requestFocus();
         else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
     }
+
+    @Override protected void onDestroy() { updater.close(); super.onDestroy(); }
 
     private void reverseRow(TextView[] views) {
         LinearLayout row = (LinearLayout) views[0].getParent();
@@ -228,6 +244,9 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void refresh() {
+        SharedPreferences weather = getSharedPreferences(WeatherDisplay.PREF, MODE_PRIVATE);
+        ((TextView) findViewById(R.id.weatherEnabledChoice)).setText("نمایش آب‌وهوا: " + (weather.getBoolean("enabled", true) ? "روشن" : "خاموش"));
+        ((TextView) findViewById(R.id.weatherCityChoice)).setText("شهر آب‌وهوا: " + WeatherDisplay.NAMES[WeatherDisplay.selectedCity(weather)]);
         ((TextView) findViewById(R.id.homeOverrideChoice)).setText(getString(R.string.home_override_state,
                 getString(choices.contains(HomeKeyService.HOME_OVERRIDE_KEY) ? R.string.on : R.string.off)));
         for (int i = 0; i < columnChoices.length; i++) {

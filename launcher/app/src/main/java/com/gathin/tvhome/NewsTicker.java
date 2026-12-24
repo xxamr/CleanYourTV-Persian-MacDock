@@ -134,12 +134,12 @@ final class NewsTicker {
         red.setColor(0xFFC93642);
         red.setCornerRadius(dp(8));
         badge.setBackground(red);
-        panel.addView(badge, new LinearLayout.LayoutParams(dp(62), dp(30)));
+        panel.addView(badge, new LinearLayout.LayoutParams(dp(62), dp(24)));
 
         title = new TextView(activity);
         title.setTypeface(activity.getResources().getFont(R.font.vazirmatn_regular));
         title.setTextColor(0xFFF0F5FF);
-        title.setTextSize(17);
+        title.setTextSize(14);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.MARQUEE);
         title.setMarqueeRepeatLimit(-1);
@@ -147,19 +147,27 @@ final class NewsTicker {
         title.setTextDirection(View.TEXT_DIRECTION_RTL);
         title.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
         title.setPadding(dp(12), 0, dp(8), 0);
-        panel.addView(title, new LinearLayout.LayoutParams(0, dp(40), 1));
+        panel.addView(title, new LinearLayout.LayoutParams(0, dp(28), 1));
 
         counter = new TextView(activity);
         counter.setTextSize(12);
         counter.setTextColor(0xFFB5C6E0);
         counter.setGravity(Gravity.CENTER);
-        panel.addView(counter, new LinearLayout.LayoutParams(dp(68), dp(34)));
+        panel.addView(counter, new LinearLayout.LayoutParams(dp(68), dp(28)));
 
         int screen = activity.getResources().getDisplayMetrics().widthPixels;
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
-                Math.round(screen * .84f), dp(47), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        lp.bottomMargin = dp(236);
+                Math.round(screen * .84f), dp(32), Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         root.addView(panel, lp);
+        View cards = activity.findViewById(R.id.dataCardsRow);
+        cards.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, oright, ob) -> {
+            int[] cardLocation = new int[2], rootLocation = new int[2];
+            cards.getLocationOnScreen(cardLocation);
+            root.getLocationOnScreen(rootLocation);
+            int top = cardLocation[1] - rootLocation[1] + cards.getHeight() + dp(7);
+            FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) panel.getLayoutParams();
+            if (params.topMargin != top) { params.topMargin = top; panel.setLayoutParams(params); }
+        });
         panel.setOnFocusChangeListener((v, focused) -> {
             userPaused = focused;
             panel.setAlpha(focused ? 1f : .93f);
