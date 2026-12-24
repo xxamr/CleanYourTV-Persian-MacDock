@@ -171,6 +171,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The pills have been filled in once; later resumes refresh them after the first frame. */
     private boolean pillsShown;
     private TextView shamsiDate;
+    private LauncherUpdater homeUpdater;
     private CurrencyDisplay currencyDisplay;
     private WeatherDisplay weatherDisplay;
     private TextView stats;
@@ -345,6 +346,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        homeUpdater = new LauncherUpdater(this);
+        if (savedInstanceState != null) homeUpdater.restoreDismissedVersion(savedInstanceState.getLong("dismissed_launcher_update", -1));
         currencyDisplay = new CurrencyDisplay(this, findViewById(R.id.currencyRate));
         weatherDisplay = new WeatherDisplay(this, findViewById(R.id.weatherCard));
         density = getResources().getDisplayMetrics().density;
@@ -811,6 +814,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        homeUpdater.resumeAutomatic();
         currencyDisplay.resume();
         weatherDisplay.resume();
         if (customDock != null) customDock.reloadFromPreferences();
@@ -1011,6 +1015,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     protected void onPause() {
+        homeUpdater.pauseAutomatic();
         currencyDisplay.pause();
         weatherDisplay.pause();
         if (newsTicker != null) newsTicker.onPause();
@@ -1069,6 +1074,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) {
+            homeUpdater.onWindowFocus();
             startPendingSettingsReorder();
             if (libraryFocusPending && appLibrary == null) focusLibrary();
             showCardPrompt();
@@ -1076,7 +1082,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle state) {
+        state.putLong("dismissed_launcher_update", homeUpdater.dismissedVersion());
+        super.onSaveInstanceState(state);
+    }
+
+    @Override
     protected void onDestroy() {
+        homeUpdater.close();
         currencyDisplay.close();
         weatherDisplay.close();
         if (newsTicker != null) newsTicker.destroy();

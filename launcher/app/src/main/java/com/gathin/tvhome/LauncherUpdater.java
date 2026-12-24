@@ -4,6 +4,10 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.StateListDrawable;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -11,7 +15,9 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
+import android.widget.Button;
 import androidx.core.content.FileProvider;
 import org.json.JSONObject;
 import java.io.ByteArrayOutputStream;
@@ -25,7 +31,7 @@ import java.security.MessageDigest;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Manual update only. The candidate must pass Android package and signing checks before handoff. */
+/** Manual and foreground automatic checks; candidate verification precedes Android installation. */
 final class LauncherUpdater {
     private static final String MANIFEST = "https://sadnama.com/os-update.json";
     private static final String APK_URL = UpdatePolicy.APK_URL;
@@ -33,36 +39,169 @@ final class LauncherUpdater {
     private final Activity activity;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private static final long CHECK_INTERVAL = 3 * 60 * 60 * 1000L;
+    private static final long RETRY_INTERVAL = 15 * 60 * 1000L;
     private boolean busy;
     private boolean closed;
+    private boolean automaticMode;
+    private boolean foreground;
+    private long nextCheckAt;
+    private long dismissedVersion = -1;
+    private long pendingVersion = -1;
+    private String pendingHash;
+    private String pendingName;
+    private File pendingInstall;
+    private AlertDialog automaticDialog;
+    private final Runnable automaticCheck = () -> {
+        if (!foreground || closed) return;
+        if (busy) { main.postDelayed(automaticCheckRunnable(), 30_000L); return; }
+        checkInternal(true);
+    };
+    // A method avoids a self-reference from the field initializer above.
+    private Runnable automaticCheckRunnable() { return automaticCheck; }
+
     LauncherUpdater(Activity activity) { this.activity = activity; }
-    void close() { closed = true; worker.shutdownNow(); }
-    void check() {
+    void close() {
+        closed = true;
+        main.removeCallbacks(automaticCheck);
+        if (automaticDialog != null) { automaticDialog.dismiss(); automaticDialog = null; }
+        worker.shutdownNow();
+    }
+    void check() { checkInternal(false); }
+    void resumeAutomatic() {
+        automaticMode = true;
+        foreground = true;
+        presentPending();
+        scheduleAutomatic();
+    }
+    void pauseAutomatic() {
+        foreground = false;
+        main.removeCallbacks(automaticCheck);
+        if (automaticDialog != null) { automaticDialog.dismiss(); automaticDialog = null; }
+    }
+    void onWindowFocus() { presentPending(); }
+    long dismissedVersion() { return dismissedVersion; }
+    void restoreDismissedVersion(long version) { dismissedVersion = version; }
+    private void scheduleAutomatic() {
+        main.removeCallbacks(automaticCheck);
+        if (!foreground || closed) return;
+        long delay = AutomaticUpdatePolicy.delayUntilCheck(SystemClock.elapsedRealtime(), nextCheckAt);
+        main.postDelayed(automaticCheck, delay);
+    }
+    private void checkInternal(boolean automatic) {
         if (busy) return;
         busy = true;
-        message("در حال بررسی به‌روزرسانی…");
+        if (!automatic) message("در حال بررسی به‌روزرسانی…");
         worker.execute(() -> {
             try {
                 JSONObject info = new JSONObject(new String(readUrl(MANIFEST, 16384), StandardCharsets.UTF_8));
                 long remoteVersion = info.getLong("versionCode");
                 String url = info.getString("url"), hash = info.getString("sha256");
+                String rawName = info.optString("versionName", "");
+                String name = rawName.matches("[A-Za-z0-9._-]{1,32}") ? rawName : "";
                 if (!UpdatePolicy.validMetadata(url, hash, remoteVersion))
                     throw new Exception("اطلاعات به‌روزرسانی نامعتبر است.");
                 long installed = version(activity.getPackageManager().getPackageInfo(activity.getPackageName(), 0));
-                if (remoteVersion <= installed) {
-                    post(() -> { busy = false; message("آخرین نسخه نصب است."); });
-                } else {
-                    post(() -> {
-                        busy = false;
-                        if (closed || activity.isFinishing()) return;
-                        new AlertDialog.Builder(activity).setTitle("نسخه جدید موجود است")
-                                .setMessage("برای بررسی سازگاری، فایل نسخه جدید دانلود می‌شود.")
-                                .setPositiveButton("دانلود", (d, w) -> download(remoteVersion, hash))
-                                .setNegativeButton(android.R.string.cancel, null).show();
-                    });
-                }
-            } catch (Exception e) { fail("بررسی به‌روزرسانی ممکن نشد. اتصال اینترنت را بررسی کنید."); }
+                post(() -> {
+                    busy = false;
+                    if (automatic) {
+                        nextCheckAt = SystemClock.elapsedRealtime() + CHECK_INTERVAL;
+                        if (AutomaticUpdatePolicy.shouldNotify(remoteVersion, installed, dismissedVersion)) {
+                            pendingVersion = remoteVersion;
+                            pendingHash = hash;
+                            pendingName = name;
+                            presentPending();
+                        } else {
+                            pendingVersion = -1;
+                        }
+                        scheduleAutomatic();
+                    } else if (remoteVersion <= installed) {
+                        message("آخرین نسخه نصب است.");
+                    } else {
+                        showAvailable(remoteVersion, hash, name, false);
+                    }
+                });
+            } catch (Exception e) {
+                post(() -> {
+                    busy = false;
+                    if (automatic) {
+                        nextCheckAt = SystemClock.elapsedRealtime() + RETRY_INTERVAL;
+                        scheduleAutomatic();
+                    } else {
+                        message("بررسی به‌روزرسانی ممکن نشد. اتصال اینترنت را بررسی کنید.");
+                    }
+                });
+            }
         });
+    }
+    private void presentPending() {
+        if (!automaticMode || !foreground || closed || activity.isFinishing() || !activity.hasWindowFocus()) return;
+        if (automaticDialog != null && automaticDialog.isShowing()) return;
+        if (pendingInstall != null) {
+            File file = pendingInstall;
+            pendingInstall = null;
+            promptInstall(file);
+            return;
+        }
+        if (pendingVersion > 0 && pendingVersion != dismissedVersion) {
+            showAvailable(pendingVersion, pendingHash, pendingName, true);
+        }
+    }
+    private void showAvailable(long remoteVersion, String hash, String name, boolean automatic) {
+        if (closed || activity.isFinishing()) return;
+        String description = name == null || name.trim().isEmpty()
+                ? "نسخهٔ جدید لانچر برای نصب در دسترس است."
+                : "نسخهٔ " + name + " برای نصب در دسترس است.";
+        AlertDialog dialog = new AlertDialog.Builder(activity)
+                .setTitle("نسخهٔ جدید آماده است")
+                .setMessage(description)
+                .setPositiveButton("دریافت و نصب", (d, w) -> {
+                    if (automatic) { dismissedVersion = remoteVersion; pendingVersion = -1; }
+                    download(remoteVersion, hash);
+                })
+                .setNegativeButton("بعداً", (d, w) -> {
+                    if (automatic) { dismissedVersion = remoteVersion; pendingVersion = -1; }
+                }).create();
+        if (automatic) {
+            automaticDialog = dialog;
+            dialog.setOnCancelListener(d -> { dismissedVersion = remoteVersion; pendingVersion = -1; });
+            dialog.setOnDismissListener(d -> { if (automaticDialog == dialog) automaticDialog = null; });
+        }
+        dialog.setOnShowListener(d -> {
+            GradientDrawable panel = new GradientDrawable();
+            panel.setColor(0xFF0B2635);
+            panel.setCornerRadius(dp(16));
+            panel.setStroke(dp(1), 0xFF7196A4);
+            if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawable(panel);
+            Button install = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+            Button later = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+            styleButton(install);
+            styleButton(later);
+            install.requestFocus();
+        });
+        dialog.show();
+    }
+    private int dp(float value) {
+        return Math.round(value * activity.getResources().getDisplayMetrics().density);
+    }
+    private void styleButton(Button button) {
+        GradientDrawable focused = new GradientDrawable();
+        focused.setColor(0xFF5CE8D4);
+        focused.setCornerRadius(dp(9));
+        focused.setStroke(dp(2), Color.WHITE);
+        GradientDrawable normal = new GradientDrawable();
+        normal.setColor(0xFF173D4B);
+        normal.setCornerRadius(dp(9));
+        normal.setStroke(dp(1), 0xFF91AEB8);
+        StateListDrawable background = new StateListDrawable();
+        background.addState(new int[]{android.R.attr.state_focused}, focused);
+        background.addState(new int[]{}, normal);
+        button.setBackground(background);
+        button.setTextColor(new ColorStateList(new int[][]{{android.R.attr.state_focused}, {}},
+                new int[]{0xFF002A31, Color.WHITE}));
+        button.setAllCaps(false);
+        button.setTextSize(18);
+        button.setPadding(dp(16), dp(6), dp(16), dp(6));
     }
     private void download(long expectedVersion, String expectedHash) {
         if (busy) return;
@@ -82,7 +221,11 @@ final class LauncherUpdater {
                 PackageInfo candidate = pm.getPackageArchiveInfo(file.getAbsolutePath(), flags);
                 if (candidate == null || !UpdatePolicy.acceptCandidate(activity.getPackageName(), candidate.packageName,
                         version(current), version(candidate), expectedVersion, sameSigner(current, candidate))) throw new Exception("فایل با نسخه نصب‌شده سازگار نیست.");
-                post(() -> { busy = false; promptInstall(file); });
+                post(() -> {
+                    busy = false;
+                    if (automaticMode && (!foreground || !activity.hasWindowFocus())) pendingInstall = file;
+                    else promptInstall(file);
+                });
             } catch (Exception e) { file.delete(); fail("دانلود یا بررسی سازگاری ناموفق بود. فایل نصب نخواهد شد."); }
         });
     }
@@ -126,6 +269,7 @@ final class LauncherUpdater {
         HttpURLConnection conn = (HttpURLConnection) new URL(address).openConnection();
         try {
             conn.setConnectTimeout(10000); conn.setReadTimeout(15000); conn.setInstanceFollowRedirects(false);
+            conn.setUseCaches(false); conn.setRequestProperty("Cache-Control", "no-cache");
             if (conn.getResponseCode() != 200) throw new Exception("HTTP error");
             try (InputStream in = conn.getInputStream(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
                 byte[] b = new byte[8192]; int n;
