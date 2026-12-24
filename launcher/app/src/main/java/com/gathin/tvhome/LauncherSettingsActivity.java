@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.ComponentName;
+import android.content.pm.ResolveInfo;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -137,6 +139,7 @@ public final class LauncherSettingsActivity extends Activity {
             Toast.makeText(this, R.string.home_settings_help, Toast.LENGTH_LONG).show();
             open(new Intent(Settings.ACTION_HOME_SETTINGS));
         });
+        findViewById(R.id.homeOverrideChoice).setOnClickListener(v -> toggleHomeOverride());
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
         refresh();
@@ -148,6 +151,29 @@ public final class LauncherSettingsActivity extends Activity {
         LinearLayout row = (LinearLayout) views[0].getParent();
         row.removeAllViews();
         for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
+    }
+
+    private void toggleHomeOverride() {
+        if (choices.contains(HomeKeyService.HOME_OVERRIDE_KEY)) {
+            choices.edit().remove(HomeKeyService.HOME_OVERRIDE_KEY).apply();
+            refresh();
+            return;
+        }
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo resolved = getPackageManager().resolveActivity(home, 0);
+        if (resolved == null || resolved.activityInfo == null || "android".equals(resolved.activityInfo.packageName)
+                || getPackageName().equals(resolved.activityInfo.packageName)) {
+            Toast.makeText(this, R.string.home_override_unavailable, Toast.LENGTH_LONG).show();
+            return;
+        }
+        ComponentName target = new ComponentName(resolved.activityInfo.packageName, resolved.activityInfo.name);
+        new AlertDialog.Builder(this).setTitle(R.string.home_override_title)
+                .setMessage(R.string.home_override_explanation)
+                .setPositiveButton(R.string.enable, (dialog, which) -> {
+                    choices.edit().putString(HomeKeyService.HOME_OVERRIDE_KEY, target.flattenToString()).apply();
+                    refresh();
+                    open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                }).setNegativeButton(android.R.string.cancel, null).show();
     }
 
     private void showWallpaperPicker() {
@@ -202,6 +228,8 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     private void refresh() {
+        ((TextView) findViewById(R.id.homeOverrideChoice)).setText(getString(R.string.home_override_state,
+                getString(choices.contains(HomeKeyService.HOME_OVERRIDE_KEY) ? R.string.on : R.string.off)));
         for (int i = 0; i < columnChoices.length; i++) {
             columnChoices[i].setSelected(columns == i + 4);
         }
@@ -239,3 +267,4 @@ public final class LauncherSettingsActivity extends Activity {
         }
     }
 }
+

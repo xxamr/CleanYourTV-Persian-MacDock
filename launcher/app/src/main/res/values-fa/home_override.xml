@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_override_title">باز کردن CleanYourTV با دکمه خانه</string>
+    <string name="home_override_state">باز کردن CleanYourTV با دکمه خانه: %1$s</string>
+    <string name="home_override_explanation">با باز شدن صفحه خانه فعلی، CleanYourTV باز می‌شود. در صفحه بعد سرویس دسترس‌پذیری Home button را روشن کنید. اندروید به این سرویس اجازه دریافت رویداد دکمه‌های ریموت را می‌دهد؛ این قابلیت فقط برنامه خانه انتخاب‌شده را بررسی می‌کند و محتوای صفحه را نمی‌خواند. از همین بخش یا تنظیمات دسترس‌پذیری می‌توانید آن را خاموش کنید. عملکرد به دستگاه بستگی دارد.</string>
+    <string name="home_override_unavailable">برنامه خانه جداگانه‌ای پیدا نشد. ابتدا انتخاب صفحه خانه در تنظیمات سیستم را امتحان کنید.</string>
+</resources>

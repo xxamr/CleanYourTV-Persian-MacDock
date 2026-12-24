@@ -43,6 +43,10 @@
     <string name="dream_name">Clock</string>
     <string name="vpn">VPN</string>
     <string name="vpn_off">VPN off</string>
+    <string name="home_override_title">Open CleanYourTV with Home</string>
+    <string name="home_override_state">Open CleanYourTV with Home: %1$s</string>
+    <string name="home_override_explanation">When the current Home screen opens, CleanYourTV will open instead. Enable the Home button accessibility service on the next screen. Android allows this service to receive remote key events; this feature checks only the chosen Home app and does not read screen content. Turn it off here or in Accessibility settings. Availability varies by device.</string>
+    <string name="home_override_unavailable">No separate current Home app was found. Try the system Home selector first.</string>
     <string name="home_settings">Choose default home</string>
     <string name="home_settings_help">Select your original home to stop using CleanYourTV as Home, or CleanYourTV to switch back. The original launcher must be enabled and your TV must provide a home picker; use the restore script first if it was disabled.</string>
     <string name="launcher_settings">Launcher settings</string>
@@ -146,3 +150,4 @@
          last opened, e.g. "5 minutes ago" or "yesterday, 9:40 pm". -->
     <string name="last_opened">Last opened %1$s</string>
 </resources>
+

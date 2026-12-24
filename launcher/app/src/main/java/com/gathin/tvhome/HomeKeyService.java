@@ -4,6 +4,10 @@ import android.accessibilityservice.AccessibilityService;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.ComponentName;
+import android.content.SharedPreferences;
+import android.accessibilityservice.AccessibilityServiceInfo;
+import android.os.SystemClock;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.UserManager;
@@ -49,6 +53,12 @@ public class HomeKeyService extends AccessibilityService {
     private BroadcastReceiver unlockReceiver;
     /** The stock launcher's HOME activities (stock_home_redirect), disabled ones included. */
     private final Set<String> stockHome = new HashSet<>();
+    static final String HOME_OVERRIDE_KEY = "home_override_component";
+    private SharedPreferences overridePrefs;
+    private long lastRedirect;
+    private final SharedPreferences.OnSharedPreferenceChangeListener preferenceListener = (prefs, key) -> {
+        if (HOME_OVERRIDE_KEY.equals(key)) updateHomeEvents();
+    };
 
     @Override
     protected void onServiceConnected() {
@@ -86,10 +96,14 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onDestroy() {
         stopWaitingForUnlock();
+        if (overridePrefs != null) overridePrefs.unregisterOnSharedPreferenceChangeListener(preferenceListener);
         super.onDestroy();
     }
 
     private void loadConfig() {
+        overridePrefs = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
+        overridePrefs.registerOnSharedPreferenceChangeListener(preferenceListener);
+        updateHomeEvents();
         // Keycodes and the panel choice can also come from a theme; theme.sh restarts this service.
         Config config = Config.load(this);
         // restore_key_services: note that this helper runs, so Home can put it back after a force stop. Here, not
@@ -159,6 +173,19 @@ public class HomeKeyService extends AccessibilityService {
 
     @Override
     public void onAccessibilityEvent(AccessibilityEvent event) {
+        if (event.getEventType() == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && overridePrefs != null) {
+            ComponentName target = ComponentName.unflattenFromString(overridePrefs.getString(HOME_OVERRIDE_KEY, ""));
+            CharSequence pkg = event.getPackageName();
+            CharSequence cls = event.getClassName();
+            long now = SystemClock.elapsedRealtime();
+            if (target != null && HomeRedirectPolicy.matches(target.getPackageName(), target.getClassName(),
+                    pkg == null ? null : pkg.toString(), cls == null ? null : cls.toString(), now - lastRedirect)) {
+                lastRedirect = now;
+                try {
+                    startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+                } catch (ActivityNotFoundException | SecurityException ignored) { }
+            }
+        }
         // stock_home_redirect: the firmware turned the stock launcher back on and its home screen came up.
         if (stockHome.isEmpty() || event.getEventType() != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return;
         CharSequence cls = event.getClassName();
@@ -171,4 +198,15 @@ public class HomeKeyService extends AccessibilityService {
     @Override
     public void onInterrupt() {
     }
+
+    private void updateHomeEvents() {
+        if (overridePrefs == null) return;
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        ComponentName target = ComponentName.unflattenFromString(overridePrefs.getString(HOME_OVERRIDE_KEY, ""));
+        info.eventTypes = target == null ? 0 : AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED;
+        info.packageNames = target == null ? new String[0] : new String[]{target.getPackageName()};
+        setServiceInfo(info);
+    }
 }
+
