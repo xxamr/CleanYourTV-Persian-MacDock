@@ -112,7 +112,7 @@ final class WeatherDisplay {
                     + degrees(current.getDouble("temperature_2m")) + state, 2, 14);
             JSONArray dates = daily.getJSONArray("time"), codes = daily.getJSONArray("weather_code"), temps = daily.getJSONArray("temperature_2m_max");
             DateTimeFormatter day = DateTimeFormatter.ofPattern("EEEE", new Locale("fa", "IR"));
-            for (int i = 1; i <= 5; i++) {
+            for (int i = 5; i >= 1; i--) {
                 String name = LocalDate.parse(dates.getString(i)).format(day);
                 add(name + "\n" + icon(codes.getInt(i)) + "\n" + degrees(temps.getDouble(i)), 1, 12);
             }
