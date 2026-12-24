@@ -3,6 +3,8 @@ package com.gathin.tvhome;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.app.AlertDialog;
+import android.net.Uri;
 import android.content.pm.PackageManager;
 import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
@@ -26,10 +28,11 @@ import java.util.List;
 final class FloatingDock {
     private static final String PREFS = "custom_mac_dock_v1";
     private static final String KEY = "favorite_packages";
+    private static final String SADNAMA = "com.example.farsitv";
     static final int MAX_FAVORITES = 8;
     private static final String[] DEFAULTS = {
         "com.google.android.youtube.tv", "com.internet.tvbrowser", "com.instagram.airwave",
-        "tv.telewebion", "com.sabaidea.filimo.tv", "ir.filmnet.android.tv"
+        "tv.telewebion", "com.sabaidea.filimo.tv", SADNAMA
     };
     private final MainActivity activity;
     private final PackageManager pm;
@@ -105,6 +108,17 @@ final class FloatingDock {
         if (out.isEmpty()) {
             Collections.addAll(out, DEFAULTS);
         }
+        SharedPreferences prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        if (!prefs.getBoolean("sadnama_slot_migrated", false)) {
+            int filmnet = out.indexOf("ir.filmnet.android.tv");
+            if (filmnet >= 0) {
+                if (out.contains(SADNAMA)) out.remove(filmnet);
+                else out.set(filmnet, SADNAMA);
+                JSONArray migrated = new JSONArray();
+                for (String pkg : out) migrated.put(pkg);
+                prefs.edit().putString(KEY, migrated.toString()).putBoolean("sadnama_slot_migrated", true).apply();
+            } else prefs.edit().putBoolean("sadnama_slot_migrated", true).apply();
+        }
         return out;
     }
 
@@ -127,7 +141,7 @@ final class FloatingDock {
             final String pkg = packages.get(index);
             ImageView icon = makeIcon();
             try { icon.setImageDrawable(pm.getApplicationIcon(pkg)); }
-            catch (PackageManager.NameNotFoundException e) { icon.setImageResource(R.drawable.ic_apps); }
+            catch (PackageManager.NameNotFoundException e) { icon.setImageResource(SADNAMA.equals(pkg) ? R.drawable.sadnama_icon : R.drawable.ic_apps); }
             final String name = packageLabel(pkg);
             addIcon(icon, name, () -> openApp(pkg));
         }
@@ -145,6 +159,7 @@ final class FloatingDock {
     }
 
     private String packageLabel(String pkg) {
+        if (SADNAMA.equals(pkg)) return "صدنما";
         try { return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0))); }
         catch (PackageManager.NameNotFoundException e) { return pkg; }
     }
@@ -225,6 +240,15 @@ final class FloatingDock {
         Intent intent = pm.getLeanbackLaunchIntentForPackage(pkg);
         if (intent == null) intent = pm.getLaunchIntentForPackage(pkg);
         if (intent == null) {
+            if (SADNAMA.equals(pkg)) {
+                new AlertDialog.Builder(activity).setTitle("نصب صدنما")
+                        .setMessage("صدنما نصب نیست. صفحه دانلود باز شود؟")
+                        .setPositiveButton("دانلود", (dialog, which) -> {
+                            try { activity.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://sadnama.com/download"))); }
+                            catch (RuntimeException unavailable) { Toast.makeText(activity, "مرورگر در دسترس نیست", Toast.LENGTH_LONG).show(); }
+                        }).setNegativeButton("انصراف", null).show();
+                return;
+            }
             Toast.makeText(activity, "App unavailable: " + packageLabel(pkg), Toast.LENGTH_SHORT).show();
             return;
         }
@@ -288,3 +312,4 @@ final class FloatingDock {
 
     private int dp(float n) { return Math.round(d * n); }
 }
+

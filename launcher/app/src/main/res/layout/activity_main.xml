@@ -273,6 +273,16 @@
                     </LinearLayout>
                 </LinearLayout>
 
+                <TextView
+                    android:id="@+id/currencyRate"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="دلار: در حال دریافت"
+                    android:textColor="#CFFFFFFF"
+                    android:textSize="14sp"
+                    android:maxLines="3"
+                    android:focusable="false" />
             </LinearLayout>
 
             <!-- Shown only when show_stats is on. Outside leftBlock, so the top buttons stay level with the clock
@@ -393,3 +403,4 @@
         android:alpha="0"
         android:importantForAccessibility="no" />
 </FrameLayout>
+

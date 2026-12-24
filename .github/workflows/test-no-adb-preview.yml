@@ -28,9 +28,14 @@ jobs:
           name: no-adb-home-preview-unstable
           path: launcher/app/build/outputs/apk/preview/*.apk
           if-no-files-found: error
+      - name: Validate APK identity and signature
+        run: |
+          APK=$(find launcher/app/build/outputs/apk/preview -name '*.apk' -print -quit)
+          "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$APK" | grep "package: name='com.gathin.tvhome.preview.hometest'"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "$APK"
       - name: Publish isolated experimental test
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp launcher/app/build/outputs/apk/preview/*.apk CleanYourTV-HomeTest.apk
-          gh release create "no-adb-home-${GITHUB_RUN_ID}" CleanYourTV-HomeTest.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "Home test (experimental)" --notes "Experimental isolated test with a temporary debug signature. It may not work on every device. Requires manual accessibility-service activation; this redirects the stock Home screen without replacing the system default. Not verified on a physical TV."
+          cp launcher/app/build/outputs/apk/preview/*.apk SadNama-OS-preview.apk
+          gh release create "sadnama-os-preview-${GITHUB_RUN_ID}" SadNama-OS-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "SadNama-OS preview (experimental)" --notes "Experimental isolated test with a temporary debug signature. It may not work on every device. Requires manual accessibility-service activation; this redirects the stock Home screen without replacing the system default. Not verified on a physical TV. Continue watching integration is not yet available."

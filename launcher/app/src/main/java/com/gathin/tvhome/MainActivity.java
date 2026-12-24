@@ -171,6 +171,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     /** The pills have been filled in once; later resumes refresh them after the first frame. */
     private boolean pillsShown;
     private TextView shamsiDate;
+    private CurrencyDisplay currencyDisplay;
     private TextView stats;
     private List<RaceWeekend.Race> raceCalendar;
     private View racePanel;
@@ -343,6 +344,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        currencyDisplay = new CurrencyDisplay(this, findViewById(R.id.currencyRate));
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
         Config cfg = Config.load(this);
@@ -429,13 +431,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         raceHeadline = findViewById(R.id.raceHeadline);
         raceSessions = findViewById(R.id.raceSessions);
         showStats = cfg.showStats;
-        shamsi = cfg.shamsiDate;
+        shamsi = true;
         greetingName = cfg.greetingName;
         if (shamsi) {
             shamsiDate.setVisibility(View.VISIBLE);
             TextView date = findViewById(R.id.date);
-            date.setTextSize(11f);
-            date.setPadding(0, (int) (4 * density), 0, 0);
+            date.setVisibility(View.GONE);
         }
         vpnApp = cfg.vpnApp;
         moduleCards = cfg.moduleCards;
@@ -807,6 +808,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onResume() {
         super.onResume();
+        currencyDisplay.resume();
+        if (customDock != null) customDock.reloadFromPreferences();
         if (newsTicker != null) newsTicker.onResume();
         // A festival that started or ended while Home was in the background: rebuild with or without it.
         if (festive != festival.active(LocalDate.now())) {
@@ -1004,6 +1007,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     protected void onPause() {
+        currencyDisplay.pause();
         if (newsTicker != null) newsTicker.onPause();
         super.onPause();
         root.removeCallbacks(showIdleClock);
@@ -1068,6 +1072,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     protected void onDestroy() {
+        currencyDisplay.close();
         if (newsTicker != null) newsTicker.destroy();
         super.onDestroy();
         unregisterReceiver(packageReceiver);
@@ -3148,3 +3153,4 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         }
     }
 }
+
