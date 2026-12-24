@@ -125,6 +125,7 @@ final class NewsTicker {
         panel.setBackground(bg);
 
         TextView badge = new TextView(activity);
+        badge.setTypeface(activity.getResources().getFont(R.font.vazirmatn_medium));
         badge.setText("تلکس");
         badge.setTextSize(14);
         badge.setGravity(Gravity.CENTER);
@@ -136,6 +137,7 @@ final class NewsTicker {
         panel.addView(badge, new LinearLayout.LayoutParams(dp(62), dp(30)));
 
         title = new TextView(activity);
+        title.setTypeface(activity.getResources().getFont(R.font.vazirmatn_regular));
         title.setTextColor(0xFFF0F5FF);
         title.setTextSize(17);
         title.setSingleLine(true);
@@ -579,3 +581,4 @@ final class NewsTicker {
         return false;
     }
 }
+

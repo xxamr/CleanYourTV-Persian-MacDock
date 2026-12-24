@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <style name="Theme.TvHome" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:fontFamily">@font/vazirmatn_regular</item>
+        <item name="android:textViewStyle">@style/VazirTextView</item>
         <item name="android:windowBackground">@android:color/black</item>
         <item name="android:colorBackground">@android:color/black</item>
         <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
+    <style name="VazirTextView" parent="android:style/Widget.Material.TextView">
+        <item name="android:fontFamily">@font/vazirmatn_regular</item>
     </style>
 
     <!-- Frosted pill, tvOS style. -->
@@ -54,3 +60,4 @@
         <item name="android:gravity">center</item>
     </style>
 </resources>
+

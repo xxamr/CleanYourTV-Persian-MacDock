@@ -57,7 +57,7 @@ final class FloatingDock {
         tooltip = new TextView(activity);
         tooltip.setTextColor(0xF2FFFFFF);
         tooltip.setTextSize(26f);
-        tooltip.setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD);
+        tooltip.setTypeface(activity.getResources().getFont(R.font.vazirmatn_bold));
         tooltip.setShadowLayer(dp(2), 0f, dp(2), 0xCC000000);
         tooltip.setGravity(Gravity.CENTER);
         tooltip.setVisibility(View.INVISIBLE);

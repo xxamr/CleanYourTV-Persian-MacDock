@@ -203,7 +203,7 @@
                         android:format24Hour="h:mm"
                         android:textColor="#FFFFFFFF"
                         android:textSize="52sp"
-                        android:fontFamily="@string/font_light"
+                        android:fontFamily="@font/outfit_light"
                         android:letterSpacing="-0.04"
                         android:includeFontPadding="false" />
 
@@ -218,7 +218,7 @@
                         android:format24Hour="a"
                         android:textColor="#B3FFFFFF"
                         android:textSize="15sp"
-                        android:fontFamily="@string/font_medium"
+                        android:fontFamily="@font/outfit_medium"
                         android:letterSpacing="0.08"
                         android:textAllCaps="true" />
 

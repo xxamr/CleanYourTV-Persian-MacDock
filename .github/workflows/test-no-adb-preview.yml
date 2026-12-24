@@ -13,6 +13,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            launcher/**/*.gradle*
+            launcher/gradle/wrapper/gradle-wrapper.properties
       - uses: android-actions/setup-android@v3
         with:
           packages: platforms;android-34 build-tools;34.0.0
@@ -38,4 +42,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp launcher/app/build/outputs/apk/preview/*.apk SadNama-OS-preview.apk
-          gh release create "sadnama-os-preview-${GITHUB_RUN_ID}" SadNama-OS-preview.apk --target "$GITHUB_SHA" --prerelease --latest=false --title "SadNama-OS preview (experimental)" --notes "Experimental isolated test with a temporary debug signature. It may not work on every device. Requires manual accessibility-service activation; this redirects the stock Home screen without replacing the system default. Not verified on a physical TV. Continue watching integration is not yet available."
+          gh release create "sadnama-os-preview-${GITHUB_RUN_ID}" SadNama-OS-preview.apk launcher/FONT-LICENSE-VAZIRMATN-OFL.txt --target "$GITHUB_SHA" --prerelease --latest=false --title "SadNama-OS preview (experimental)" --notes "Experimental isolated test with a temporary debug signature. It may not work on every device. Requires manual accessibility-service activation; this redirects the stock Home screen without replacing the system default. Not verified on a physical TV. Continue watching integration is not yet available."
