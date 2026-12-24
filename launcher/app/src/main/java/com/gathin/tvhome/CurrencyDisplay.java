@@ -88,11 +88,16 @@ final class CurrencyDisplay {
         long age = System.currentTimeMillis() - time;
         boolean stale = age > 2 * 60 * 60 * 1000L || age < -5 * 60 * 1000L;
         String price = NumberFormat.getIntegerInstance(new Locale("fa", "IR")).format(rials / 10);
-        String status = stale ? "\nاطلاعات قدیمی" : fetchFailed ? "\nخطا در دریافت" : "";
-        android.text.SpannableString text = new android.text.SpannableString(price + "\nتومان" + status);
+        boolean warning = stale || fetchFailed;
+        android.text.SpannableString text = new android.text.SpannableString(price + (warning ? " !" : ""));
         text.setSpan(new android.text.style.RelativeSizeSpan(1.7f), 0, price.length(),
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (warning) {
+            text.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFCC66), price.length(), text.length(),
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
         view.setText(text);
+        String status = stale ? "، داده قدیمی" : fetchFailed ? "، خطا در دریافت" : "";
         view.setContentDescription("نرخ دلار: " + price + " تومان" + status);
     }
 }

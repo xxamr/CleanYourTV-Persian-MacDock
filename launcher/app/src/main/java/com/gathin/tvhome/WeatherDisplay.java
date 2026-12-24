@@ -117,6 +117,7 @@ final class WeatherDisplay {
             for (int i = 5; i >= 1; i--) {
                 String name = LocalDate.parse(dates.getString(i)).format(day);
                 addDay(name, codes.getInt(i), temps.getDouble(i));
+                if (i > 1) addDayDivider();
             }
         } catch (Exception ignored) { card.removeAllViews(); addMessage(NAMES[selected] + "\nهوا در دسترس نیست"); }
     }
@@ -143,6 +144,14 @@ final class WeatherDisplay {
         row.addView(value);
         column.addView(row);
         column.setContentDescription(name + "، " + description(code, true) + "، " + degrees(temperature));
+    }
+    private void addDayDivider() {
+        View divider = new View(context);
+        divider.setBackgroundColor(0x66C9DEFF);
+        divider.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(1), dp(30));
+        params.setMargins(dp(1), 0, dp(1), 0);
+        card.addView(divider, params);
     }
     private LinearLayout column(int weight) {
         LinearLayout column = new LinearLayout(context);

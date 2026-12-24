@@ -11,8 +11,8 @@ android {
         applicationId providers.gradleProperty('launcherApplicationId').getOrElse('com.gathin.tvhome')
         minSdk 26
         targetSdk 34
-        versionCode 12
-        versionName '2.7.4'
+        versionCode 13
+        versionName '2.7.5'
     }
 
     // Secrets come only from the local environment, never from committed files.
