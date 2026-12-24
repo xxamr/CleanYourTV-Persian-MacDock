@@ -379,7 +379,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
         root = findViewById(R.id.root);
         newsTicker = new NewsTicker(this, root);
-        root.setBackgroundColor(cfg.backgroundColor);
+        if (cfg.backgroundColor == 0xFF061C91) root.setBackgroundResource(R.drawable.sadnama_home_background);
+        else root.setBackgroundColor(cfg.backgroundColor);
         // root fills the window with an opaque colour (Config keeps background_color opaque), so the window's own
         // black under it is a second full-screen fill on every frame for nothing. The starting window still uses
         // the theme's background, so launch looks the same.
