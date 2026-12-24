@@ -378,19 +378,34 @@
             android:layout_marginTop="12dp"
             android:orientation="horizontal"
             android:layoutDirection="ltr">
-            <TextView
-                android:id="@+id/currencyRate"
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_weight="1"
                 android:layout_height="match_parent"
                 android:background="@drawable/data_card"
-                android:fontFamily="@font/vazirmatn_regular"
                 android:gravity="center"
-                android:text="دلار\nدر حال دریافت"
-                android:textColor="#FFFFFFFF"
-                android:textSize="12sp"
-                android:includeFontPadding="false"
-                android:lineSpacingExtra="-3dp" />
+                android:orientation="horizontal"
+                android:layoutDirection="ltr"
+                android:padding="4dp">
+                <ImageView
+                    android:layout_width="29dp"
+                    android:layout_height="29dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/usd_coin" />
+                <TextView
+                    android:id="@+id/currencyRate"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/vazirmatn_regular"
+                    android:gravity="center"
+                    android:contentDescription="نرخ دلار: در حال دریافت"
+                    android:text="در حال دریافت"
+                    android:textColor="#FFFFFFFF"
+                    android:textSize="12sp"
+                    android:includeFontPadding="false"
+                    android:lineSpacingExtra="-3dp" />
+            </LinearLayout>
             <LinearLayout
                 android:id="@+id/weatherCard"
                 android:layout_width="0dp"
@@ -400,7 +415,7 @@
                 android:background="@drawable/data_card"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="8dp" />
+                android:padding="4dp" />
         </LinearLayout>
 
         <!-- The wrapper clips at the grid's edge; the grid itself must not clip so scaled tiles can overflow their cells. -->

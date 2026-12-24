@@ -80,16 +80,19 @@ final class CurrencyDisplay {
         long rials = cache.getLong("usd_rials", 0);
         long time = cache.getLong("usd_time", 0);
         if (rials <= 0 || time <= 0) {
-            view.setText(fetchFailed ? "دلار\nاطلاعات در دسترس نیست" : "دلار\nدر حال دریافت");
+            String message = fetchFailed ? "اطلاعات در دسترس نیست" : "در حال دریافت";
+            view.setText(message);
+            view.setContentDescription("نرخ دلار: " + message);
             return;
         }
         long age = System.currentTimeMillis() - time;
         boolean stale = age > 2 * 60 * 60 * 1000L || age < -5 * 60 * 1000L;
         String price = NumberFormat.getIntegerInstance(new Locale("fa", "IR")).format(rials / 10);
         String status = stale ? "\nاطلاعات قدیمی" : fetchFailed ? "\nخطا در دریافت" : "";
-        android.text.SpannableString text = new android.text.SpannableString("دلار\n" + price + "\nتومان" + status);
-        text.setSpan(new android.text.style.RelativeSizeSpan(1.7f), 5, 5 + price.length(),
+        android.text.SpannableString text = new android.text.SpannableString(price + "\nتومان" + status);
+        text.setSpan(new android.text.style.RelativeSizeSpan(1.7f), 0, price.length(),
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         view.setText(text);
+        view.setContentDescription("نرخ دلار: " + price + " تومان" + status);
     }
 }

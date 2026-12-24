@@ -7,6 +7,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.text.TextUtils;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONArray;
@@ -66,7 +67,7 @@ final class WeatherDisplay {
         try {
             String[] ll = COORDS[city].split(",");
             String url = "https://api.open-meteo.com/v1/forecast?latitude=" + ll[0] + "&longitude=" + ll[1]
-                    + "&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max"
+                    + "&current=temperature_2m,weather_code,is_day&daily=weather_code,temperature_2m_max"
                     + "&timezone=Asia%2FTehran&forecast_days=6";
             connection = (HttpURLConnection) new URL(url).openConnection();
             connection.setConnectTimeout(8000); connection.setReadTimeout(8000);
@@ -102,37 +103,84 @@ final class WeatherDisplay {
         card.removeAllViews();
         int selected = city();
         String data = prefs.getString("data_" + selected, null);
-        if (data == null) { add(NAMES[selected] + "\n" + (failed ? "هوا در دسترس نیست" : "در حال دریافت"), 2, 17); return; }
+        if (data == null) { addMessage(NAMES[selected] + "\n" + (failed ? "هوا در دسترس نیست" : "در حال دریافت")); return; }
         try {
             JSONObject json = new JSONObject(data);
             JSONObject current = json.getJSONObject("current"), daily = json.getJSONObject("daily");
             long age = System.currentTimeMillis() - prefs.getLong("observed_" + selected, 0);
-            String state = age > STALE || age < -5 * 60 * 1000L ? "\nاطلاعات قدیمی" : failed ? "\nخطا در دریافت" : "";
-            add(NAMES[selected] + "\n" + icon(current.getInt("weather_code")) + "  "
-                    + degrees(current.getDouble("temperature_2m")) + state, 2, 14);
+            String state = age > STALE || age < -5 * 60 * 1000L ? "اطلاعات قدیمی" : failed ? "خطا در دریافت" : "";
+            int currentCode = current.getInt("weather_code");
+            boolean isDay = current.optInt("is_day", 1) != 0;
+            addCurrent(NAMES[selected], currentCode, current.getDouble("temperature_2m"), isDay, state);
             JSONArray dates = daily.getJSONArray("time"), codes = daily.getJSONArray("weather_code"), temps = daily.getJSONArray("temperature_2m_max");
             DateTimeFormatter day = DateTimeFormatter.ofPattern("EEEE", new Locale("fa", "IR"));
             for (int i = 5; i >= 1; i--) {
                 String name = LocalDate.parse(dates.getString(i)).format(day);
-                add(name + "\n" + icon(codes.getInt(i)) + "\n" + degrees(temps.getDouble(i)), 1, 12);
+                addDay(name, codes.getInt(i), temps.getDouble(i));
             }
-        } catch (Exception ignored) { card.removeAllViews(); add(NAMES[selected] + "\nهوا در دسترس نیست", 2, 17); }
+        } catch (Exception ignored) { card.removeAllViews(); addMessage(NAMES[selected] + "\nهوا در دسترس نیست"); }
     }
-    private void add(String value, int weight, int size) {
+    private void addCurrent(String name, int code, double temperature, boolean isDay, String state) {
+        LinearLayout column = column(2);
+        column.addView(label(name, 14));
+        LinearLayout row = horizontal();
+        int iconSize = state.isEmpty() ? 44 : 32;
+        row.addView(new WeatherIconView(context, code, isDay), new LinearLayout.LayoutParams(dp(iconSize), dp(iconSize)));
+        TextView value = label(degrees(temperature), 21);
+        value.setTextDirection(View.TEXT_DIRECTION_LTR);
+        row.addView(value);
+        column.addView(row);
+        if (!state.isEmpty()) column.addView(label(state, 10));
+        column.setContentDescription(name + "، " + description(code, isDay) + "، " + degrees(temperature) + "، " + state);
+    }
+    private void addDay(String name, int code, double temperature) {
+        LinearLayout column = column(1);
+        column.addView(label(name, 11));
+        LinearLayout row = horizontal();
+        row.addView(new WeatherIconView(context, code, true), new LinearLayout.LayoutParams(dp(29), dp(29)));
+        TextView value = label(degrees(temperature), 13);
+        value.setTextDirection(View.TEXT_DIRECTION_LTR);
+        row.addView(value);
+        column.addView(row);
+        column.setContentDescription(name + "، " + description(code, true) + "، " + degrees(temperature));
+    }
+    private LinearLayout column(int weight) {
+        LinearLayout column = new LinearLayout(context);
+        column.setOrientation(LinearLayout.VERTICAL);
+        column.setGravity(Gravity.CENTER);
+        card.addView(column, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, weight));
+        return column;
+    }
+    private LinearLayout horizontal() {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        row.setGravity(Gravity.CENTER);
+        return row;
+    }
+    private TextView label(String value, float size) {
         TextView text = new TextView(context);
         text.setText(value); text.setTextColor(Color.WHITE); text.setTextSize(size);
         text.setTypeface(context.getResources().getFont(R.font.vazirmatn_regular));
-        text.setGravity(Gravity.CENTER); text.setMaxLines(4);
-        card.addView(text, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, weight));
+        text.setGravity(Gravity.CENTER); text.setSingleLine(true); text.setEllipsize(TextUtils.TruncateAt.END);
+        text.setIncludeFontPadding(false);
+        return text;
     }
+    private void addMessage(String message) {
+        TextView text = label(message.replace("\n", " · "), 14);
+        text.setSingleLine(false); text.setMaxLines(2);
+        card.addView(text, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+    }
+    private int dp(float value) { return Math.round(value * context.getResources().getDisplayMetrics().density); }
     private static String degrees(double n) { return String.format(new Locale("fa", "IR"), "%.0f°", n); }
-    private static String icon(int code) {
-        if (code == 0) return "☀";
-        if (code <= 3) return "⛅";
-        if (code == 45 || code == 48) return "☁";
-        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "❄";
-        if (code >= 95 && code <= 99) return "⛈";
-        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "🌧";
-        return "؟";
+    private static String description(int code, boolean day) {
+        if (code == 0) return day ? "آفتابی" : "صاف";
+        if (code >= 1 && code <= 2) return "نیمه‌ابری";
+        if (code == 3) return "ابری";
+        if (code == 45 || code == 48) return "مه‌آلود";
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return "برفی";
+        if (code >= 95 && code <= 99) return "رعد و برق";
+        if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) return "بارانی";
+        return "وضعیت نامشخص";
     }
 }
