@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Use the launcher font aliases in Vietnamese too. -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="ReferenceType">
     <string name="font_body" translatable="false">@font/vazirmatn_regular</string>
     <string name="font_regular" translatable="false">@font/vazirmatn_regular</string>
     <string name="font_light" translatable="false">@font/vazirmatn_regular</string>
